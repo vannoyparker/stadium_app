@@ -1,0 +1,3 @@
+- After each request, add an entry to prompts.md(check if the file exists in the folder, if not create it first): what I asked, what you changed, and whether it worked.
+- Units are US customary.
+- Rerun the validation cases after every change.
