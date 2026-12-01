@@ -519,3 +519,13 @@ Not committed.
 **What changed:** Reran validation first (27 passed, 0 failed). Committed the Stage 7 work on branch `stage-7`, then fast-forward merged `stage-7` into `main`, which also brings in the Stage 7 spec commit. Not pushed.
 
 **Did it work:** Yes.
+
+---
+
+## Request: "Now go into spec and create a validations results section that has a table of espected vs actual results for at least 5 cases, and then state that i have run those tests myself in the app and they leave clean"
+
+**What I asked:** Add a validation results section to spec.md with an expected vs actual table for at least 5 cases, plus a statement that I ran the tests myself in the app and they came out clean.
+
+**What changed:** spec.md: new "Validation results" section at the end of Validation (after "How validation is run"). It has an 11-case table (V1–V6, S2, S3, S4, U12, U15) with expected values, actual values from today's validation run, and PASS/FAIL. A note says the remaining cases also passed. Then comes the statement, in the user's words, that they ran these tests in the app and they came out clean. Reran validation afterward: 27 passed, 0 failed.
+
+**Did it work:** Yes. Not committed.

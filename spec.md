@@ -894,6 +894,30 @@ Unless a case says otherwise:
   can run it on its own.
 - Per AGENTS.md, it is rerun after every change, and any FAIL is reported.
 
+### Validation results
+Results from `python validation/run_validation.py` on December 1, 2026, after Stage 7
+(27 passed, 0 failed). Times are in minutes; the tolerances are the ones above.
+
+| # | Case | Expected | Actual | Result |
+|---|---|---|---|---|
+| V1 | One 6 ft exit | 2.08 / 3.75 / 4.17 | 2.08 / 3.75 / 4.17 | PASS |
+| V2 | One 3 ft exit | 5.21 / 9.38 / 10.42 | 5.21 / 9.38 / 10.42 | PASS |
+| V3 | Two 6 ft exits, opposite walls | 1.04 / 1.88 / 2.08 | 1.04 / 1.88 / 2.08 | PASS |
+| V4 | V1 + 1 min 30 s pre-movement | 3.58 / 5.25 / 5.67 | 3.57 / 5.24 / 5.66 | PASS (within ±0.02) |
+| V5 | Two levels, 4 ft stair controls | 4.50 / 8.11 / 9.01 | 4.50 / 8.11 / 9.01 | PASS |
+| V6 | Stadium defaults, 28,800 seats | t100 ≈ 13.90; #1 bottleneck the concourse stairs | t100 13.90; #1 bottleneck Stair 7 (concourse stair, 1,800 people) | PASS |
+| S2 | V3 with Exit B blocked at 0:00 | 2.08 / 3.75 / 4.17 | 2.08 / 3.75 / 4.17 | PASS |
+| S3 | V1 with its only exit blocked | 500 trapped, stops after 60 s, FAIL badge | 500 trapped, stopped "no movement" at 1.00 min, FAIL badge | PASS |
+| S4 | Fire radius at 3:30 | 10 ft | 10 ft | PASS |
+| U12 | V1 in normal mode (with walking) | t100 between 4.17 and 4.67 | 4.17 | PASS |
+| U15 | Excel export of V1, read back | 2.08 / 3.75 / 4.17; Exit A 500 through; one row per second | 2.08 / 3.75 / 4.17; Exit A 500 through; 251 rows (0–250 s) | PASS |
+
+The other cases (V and S cases not listed, U1–U11, U13, U14) also passed; the full
+output is printed by the validation script.
+
+**Checked in the app:** I have run these tests myself in the app, and they came out
+clean: the app's results matched the expected values above.
+
 ## Out of Scope
 If something isn't described in this spec, don't build it. Ask first. In particular:
 
