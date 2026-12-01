@@ -24,7 +24,7 @@ art, with a cream light mode and a night-time dark mode.
 - A screen at least 1280 × 800
 
 Python packages (installed by the steps below, pinned in `requirements.txt`):
-numpy, Pillow, matplotlib, and pygame-ce (sound only).
+numpy, Pillow, matplotlib, pygame-ce (sound only), and openpyxl (the Excel export).
 
 ## Install and run
 
@@ -94,6 +94,17 @@ Emergency scenarios and the heat map:
    outlined and listed.
 3. Editing the layout locks scenarios again until the next baseline run.
 
+Saving, opening, and Excel:
+1. **FILE** (title bar) → **Save** / **Save As…** saves your work as a `.getout`
+   project file: the whole layout, the stadium settings, walking speed and
+   pre-movement, and the scenario's events. Run results aren't saved; open the file
+   and press **▶ RUN** to get the same numbers again.
+2. **FILE → Open…** opens a project; **New** starts a blank one. Both ask first if
+   there are unsaved changes (the window title shows a `*`).
+3. **Report → EXPORT TO EXCEL** saves the run being shown as an `.xlsx` workbook:
+   Summary, Bottlenecks, Remaining (every second), Flows, NFPA 101, Hotspots,
+   Assumptions, Scenario (scenario runs), and Compare (every run so far).
+
 Mouse controls on the maps:
 - Wheel or trackpad: zoom.
 - Build tab: right-drag pans (Control-drag on macOS).
@@ -103,7 +114,8 @@ Mouse controls on the maps:
 
 The calculations are checked against hand calculations (for example 500 people
 through a 6 ft door: 2.08 / 3.75 / 4.17 min): evacuation times V1–V6 (building and
-stadium), emergency scenarios S1–S6, and unit checks U1–U12. Run:
+stadium), emergency scenarios S1–S6, and unit checks U1–U15 (including saving,
+opening, and the Excel export). Run:
 
 ```
 python validation/run_validation.py
@@ -118,6 +130,7 @@ expected value. The cases and hand calculations are in
 ```
 main.py              start the app
 getout/engine/       calculations (pure Python + numpy, no screen code)
+getout/files/        saving and opening project files, and the Excel export
 getout/ui/           Tkinter screens
 getout/assets/       pixel font, sprites, sounds
 validation/          validation cases and script

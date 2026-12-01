@@ -7,6 +7,7 @@ numpy==2.5.5
 pillow==13.0.0
 matplotlib==3.11.2
 pygame-ce==2.5.8    # sound effects (Stage 4); imported as "pygame"
+openpyxl==3.1.5     # the Excel export (Stage 7)
 
 # tkextrafont (optional in spec.md) is not needed: the pixel font is drawn by
 # the app from getout/assets/fonts.

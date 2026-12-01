@@ -1,15 +1,20 @@
-"""The GETOUT! window: title bar, startup sequence, and the four tabs.
+"""The GETOUT! window: title bar (FILE and Help menus), startup sequence, and the four tabs.
 
 Startup order (every launch): boot screen -> PRESS START (jingle) -> Light or Dark? ->
 Take a short tour? -> Build tab.
 """
 
+import os
 import tkinter as tk
+from tkinter import filedialog
 from types import SimpleNamespace
 
 from .. import APP_NAME, VERSION
 from .boot import BootScreen
-from .dialogs import RetroDialog, info
+from ..engine import stadium as stadium_gen
+from ..engine.layout import Layout
+from ..files import project as gp
+from .dialogs import RetroDialog, error, info
 from .editor import Editor
 from .pixelart import PixelArt
 from .runner import RunController
@@ -55,6 +60,7 @@ class App:
         self.ui.on_click = lambda: self.sound.play("click")
         self.theme.style(root, bg="base")
         self.menu = None
+        self.menu_btn = None
         self.lock = None
         root.protocol("WM_DELETE_WINDOW", self._quit)
 
@@ -64,7 +70,10 @@ class App:
         self.boot = BootScreen(self.stage, self.ui, on_start=self._press_start)
         self.boot.pack(fill="both", expand=True)
 
-    def _quit(self):
+    def _quit(self, force=False):
+        if not force and hasattr(self, "editor") and self.editor.dirty:
+            self._ask_save(lambda: self._quit(force=True))
+            return
         if hasattr(self, "runs"):
             self.runs.shutdown()
         self.sound.stop()
@@ -80,8 +89,13 @@ class App:
         PixelLabel(bar, ui, APP_NAME, scale=3, fg="title_text", bg="title_bg").pack(side="left", padx=(8, 6))
         ui.label(bar, f"v{VERSION}", fg="title_text", bg="title_bg", font="mono_small").pack(side="left", anchor="s")
 
-        self.help_btn = RetroButton(bar, ui, text="HELP", command=self._toggle_menu)
+        self.help_btn = RetroButton(bar, ui, text="HELP", command=lambda: self._toggle_menu(self.help_btn, [
+            ("Take the tour", self.start_tour), ("About GETOUT!", self._about)]))
         self.help_btn.pack(side="right")
+        self.file_btn = RetroButton(bar, ui, text="FILE", command=lambda: self._toggle_menu(self.file_btn, [
+            ("New", self.file_new), ("Open…", self.file_open), ("Save", self.file_save),
+            ("Save As…", self.file_save_as)]))
+        self.file_btn.pack(side="right", padx=(0, 6))
         self.theme_btn = RetroButton(bar, ui, text="LIGHT", icon="sun", icon_scale=2,
                                      command=self._toggle_theme)
         self.theme_btn.pack(side="right", padx=6)
@@ -115,14 +129,16 @@ class App:
         self.theme_btn.set_text("DARK" if dark else "LIGHT", "moon" if dark else "sun")
 
     # ---------- Help menu (a Win95 drop-down drawn by the app) ----------
-    def _toggle_menu(self):
+    def _toggle_menu(self, button, items):
         if self.menu is not None:
+            same = self.menu_btn is button
             self._close_menu()
-            return
+            if same:
+                return
         ui, t = self.ui, self.theme
+        self.menu_btn = button
         self.menu = m = t.style(tk.Frame(self.root, relief="raised", bd=2, highlightthickness=1),
                                 bg="panel", highlightbackground="outline")
-        items = [("Take the tour", self.start_tour), ("About GETOUT!", self._about)]
         for text, action in items:
             lab = ui.label(m, "  " + text + "  ", anchor="w", padx=6, pady=4)
             lab.pack(fill="x")
@@ -130,8 +146,8 @@ class App:
             lab.bind("<Leave>", lambda _e, w=lab: w.configure(bg=t["panel"], fg=t["text"]))
             lab.bind("<ButtonRelease-1>", lambda _e, a=action: (self._close_menu(), a()))
         self.root.update_idletasks()
-        x = self.help_btn.winfo_rootx() - self.root.winfo_rootx() + self.help_btn.winfo_width()
-        y = self.help_btn.winfo_rooty() - self.root.winfo_rooty() + self.help_btn.winfo_height() + 2
+        x = button.winfo_rootx() - self.root.winfo_rootx() + button.winfo_width()
+        y = button.winfo_rooty() - self.root.winfo_rooty() + button.winfo_height() + 2
         m.place(x=x, y=y, anchor="ne")
         m.lift()
         self.root.after(1, lambda: self.root.bind_all("<ButtonPress-1>", self._click_away, add="+"))
@@ -141,7 +157,7 @@ class App:
             return
         w = e.widget
         while w is not None:
-            if w is self.menu or w is self.help_btn:
+            if w is self.menu or w is self.menu_btn:
                 return
             w = getattr(w, "master", None)
         self._close_menu()
@@ -158,6 +174,115 @@ class App:
              footnote="Results are planning estimates from a simplified walking and door-flow "
                       "model. They do not replace a code-compliant egress analysis "
                       "(for example NFPA 101 / IBC).", width=420)
+
+    # ---------- FILE menu: New, Open…, Save, Save As… (spec Inputs -> Saving and opening) ----------
+    def _file_ready(self, action):
+        if not hasattr(self, "editor"):
+            info(self.ui, "NOT YET", "Press START first.")
+            return False
+        if action != "save" and self.runs.running:
+            info(self.ui, "RUN GOING", "A run is going. Press RESET on the Run tab (or wait for it to finish) "
+                                       "before starting a new project or opening a file.")
+            return False
+        return True
+
+    def file_name(self):
+        return os.path.basename(self.editor.path) if self.editor.path else "Untitled"
+
+    def update_title(self):
+        if not hasattr(self, "editor"):
+            return
+        self.root.title(f"{APP_NAME} – {self.file_name()}{' *' if self.editor.dirty else ''}")
+
+    def _ask_save(self, then):
+        """Unsaved changes: Save / Don't save / Cancel, then carry on with `then`."""
+        def save_then():
+            if self.file_save():
+                then()
+        RetroDialog(self.ui, "SAVE CHANGES?", f"Save changes to {self.file_name()}?", icon="warn",
+                    buttons=[("SAVE", save_then), ("DON'T SAVE", then), ("CANCEL", None)],
+                    default=None, closable=False, width=400,
+                    footnote="Unsaved changes are lost if you don't save them.")
+
+    def _apply_project(self, proj, path):
+        ed = self.editor
+        self.runs.clear_history()
+        ed.stadium_settings = proj.stadium_settings or stadium_gen.defaults()
+        if hasattr(ed, "reload_stadium_box"):
+            ed.reload_stadium_box()
+        ed.load_project(proj.layout)
+        self.ctx.run_view.emergency.set_scenario(proj.scenario_name, proj.events)
+        ed.mark_saved(path)
+        ed.path = path
+        self.update_title()
+        self.show_tab("build")
+
+    def file_new(self, force=False):
+        if not self._file_ready("new"):
+            return
+        if not force and self.editor.dirty:
+            self._ask_save(lambda: self.file_new(force=True))
+            return
+        self._apply_project(gp.Project(Layout.blank()), None)
+        self.editor.say("New project: a blank grid.")
+
+    def file_open(self, force=False):
+        if not self._file_ready("open"):
+            return
+        if not force and self.editor.dirty:
+            self._ask_save(lambda: self.file_open(force=True))
+            return
+        path = filedialog.askopenfilename(parent=self.root, title="Open a GETOUT! project",
+                                          filetypes=[("GETOUT! project", "*" + gp.EXT), ("All files", "*.*")])
+        if path:
+            self.open_path(path)
+
+    def open_path(self, path):
+        """Open a project file; if it can't be used, say why and change nothing."""
+        try:
+            proj = gp.load(path)
+        except gp.ProjectError as ex:
+            error(self.ui, "CAN'T OPEN FILE", f"{os.path.basename(path)} couldn't be opened.",
+                  footnote=str(ex), width=440)
+            return False
+        self._apply_project(proj, path)
+        lay = proj.layout
+        self.editor.say(f"Opened {os.path.basename(path)}: {len(lay.levels)} level"
+                        f"{'s' if len(lay.levels) != 1 else ''}, {len(lay.people):,} people"
+                        + (f", scenario with {len(proj.events)} event{'s' if len(proj.events) != 1 else ''}"
+                           if proj.events else "") + ".")
+        return True
+
+    def file_save(self):
+        if not self._file_ready("save"):
+            return False
+        if not self.editor.path:
+            return self.file_save_as()
+        return self.save_path(self.editor.path)
+
+    def file_save_as(self):
+        if not self._file_ready("save"):
+            return False
+        start = self.file_name() if self.editor.path else "Untitled" + gp.EXT
+        path = filedialog.asksaveasfilename(parent=self.root, title="Save the project",
+                                            defaultextension=gp.EXT, initialfile=start,
+                                            filetypes=[("GETOUT! project", "*" + gp.EXT)])
+        if not path:
+            return False
+        return self.save_path(path)
+
+    def save_path(self, path):
+        ed = self.editor
+        name, events = self.ctx.run_view.emergency.get_scenario()
+        try:
+            gp.save(path, gp.Project(ed.layout, name, events, dict(ed.stadium_settings)))
+        except Exception as ex:      # noqa: BLE001
+            error(self.ui, "CAN'T SAVE", f"The project couldn't be saved: {ex}")
+            return False
+        ed.mark_saved(path)
+        self.update_title()
+        ed.say(f"Saved {os.path.basename(path)}.")
+        return True
 
     # ---------- tour (optional; restart from Help) ----------
     def start_tour(self, step=0):
@@ -224,6 +349,8 @@ class App:
         bar.select("build")
         for ev in ("start", "reset", "finished"):
             self.runs.on(ev, lambda *_a: self._sync_lock())
+        self.editor.on("file", lambda: self.update_title())
+        self.update_title()
 
     def show_tab(self, key):
         self.tabs.select(key)

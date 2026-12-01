@@ -8,6 +8,7 @@ Screens subscribe with editor.on(event, fn). Events:
   tool       the current tool changed
   checks     new check results are ready
   status     the status-bar message changed
+  file       the file name or the unsaved-changes state changed (window title)
 """
 
 from contextlib import contextmanager
@@ -37,6 +38,9 @@ class Editor:
         self.field_errors = {}
         self.message = ("", "info")
         self.version = 0            # goes up on every layout change ("Layout changed — run again")
+        self.path = None            # the project file this work was opened from or saved to
+        self.saved_version = 0      # layout version at the last save, open, or New
+        self.scenario_dirty = False  # the scenario's events or name changed since then
         self._listeners = {}
         self._check_job = None
         self.schedule_checks()
@@ -55,6 +59,37 @@ class Editor:
                 keep.append(fn)
                 raise
         self._listeners[event] = keep
+
+    # ---------- files ----------
+    @property
+    def dirty(self):
+        """Unsaved changes since the last save, open, or New."""
+        return self.version != self.saved_version or self.scenario_dirty
+
+    def mark_saved(self, path=None):
+        if path is not None:
+            self.path = path
+        self.saved_version = self.version
+        self.scenario_dirty = False
+        self.emit("file")
+
+    def scenario_changed(self):
+        if not self.scenario_dirty:
+            self.scenario_dirty = True
+            self.emit("file")
+
+    def load_project(self, layout):
+        """Swap in an opened (or new) layout: no undo step, and Undo starts fresh."""
+        self.layout.restore(layout.snapshot())
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+        self._pending = None
+        self.level = 0
+        self.selection = None
+        self.highlight = []
+        self.changed()
+        self.emit("level")
+        self.emit("selection")
 
     # ---------- edits with undo ----------
     def begin(self):
@@ -93,6 +128,7 @@ class Editor:
 
     def changed(self):
         self.version += 1
+        self.emit("file")
         self.highlight = []
         level_moved = self.level >= len(self.layout.levels)
         if level_moved:

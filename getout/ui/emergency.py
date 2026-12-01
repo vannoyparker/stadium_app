@@ -79,6 +79,7 @@ class EmergencyPanel:
         ui.pixel(row, "NAME").pack(side="left", padx=(0, 6))
         self.name = ui.entry(row, "Scenario 1", width=18)
         self.name.pack(side="left")
+        self.name.bind("<KeyRelease>", lambda _e: self._dirty())
         self.run_btn = ui.button(row, "RUN SCENARIO", command=self.run_scenario)
         self.run_btn.pack(side="right")
         self.timeline = ui.canvas(row, bg="panel", height=34)
@@ -95,6 +96,7 @@ class EmergencyPanel:
         for ev in ("start", "finished", "reset"):
             r.on(ev, lambda *_a: self.sync())
         r.on("event", self._on_event)
+        r.on("cleared", lambda: self.sync() if self.status.winfo_exists() else False)
         self.ed.on("layout", lambda: self.sync() if self.status.winfo_exists() else False)
         self.sync()
 
@@ -168,7 +170,25 @@ class EmergencyPanel:
         self.msg.configure(text=text if len(text) < 90 else text[:88] + "…",
                            fg="#D55E00" if kind == "error" else self.ui.theme["text"])
 
+    def _dirty(self):
+        self.ed.scenario_changed()
+
+    def get_scenario(self):
+        """(name, events) for saving to a project file."""
+        return (self.name.get().strip() or "Scenario 1"), list(self.events)
+
+    def set_scenario(self, name, events):
+        """Restore a scenario opened from a project file."""
+        self.set_tool(None)
+        self.events = list(events)
+        self.next_id = max([e.id for e in self.events] + [0]) + 1
+        self.name.delete(0, "end")
+        self.name.insert(0, name)
+        self.select(None)
+        self.sync()
+
     def _add(self, ev):
+        self._dirty()
         ev.id = self.next_id
         self.next_id += 1
         self.events.append(ev)
@@ -268,6 +288,7 @@ class EmergencyPanel:
             mk &= ~lv.walls
             masks[level] = mk
             ev.params["shelter"] = [(l, pack_mask(mm)) for l, mm in sorted(masks.items()) if mm.any()]
+            self._dirty()
             m.redraw(force=True)
             if phase == "end":
                 self._show_editor()
@@ -285,6 +306,7 @@ class EmergencyPanel:
         return next((e for e in self.events if e.id == eid), None)
 
     def _changed(self):
+        self._dirty()
         self.draw_timeline()
         self.rv.map.redraw(force=True)
 
@@ -430,6 +452,7 @@ class EmergencyPanel:
                             command=lambda: on_pick(var.get())).pack(side="left", padx=(0, 4))
 
     def delete(self, eid):
+        self._dirty()
         ev = self._event(eid)
         self.events = [e for e in self.events if e.id != eid]
         for e in self.events:

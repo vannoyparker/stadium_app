@@ -51,6 +51,7 @@ def _toolbox(ui, parent, ed, map_editor):
     b_stadium.pack(side="left", expand=True, fill="x", padx=(4, 0))
     ed.stadium_settings = stadium.defaults()
     stadium_box = _stadium_box(ui, box, ed, map_editor)
+    ed.reload_stadium_box = stadium_box.reload           # after opening a project file
     seat_row = {}
 
     def sync_mode():

@@ -289,6 +289,113 @@ ok = normal.t100 is not None and fo is not None and fo - 1e-9 <= normal.t100 <= 
 check("U12", ok, f"V1 normal mode t100 {normal.t100:.2f} min vs flow-only {fo:.2f} min   expected between "
                  f"{fo:.2f} and {fo + 0.5:.2f}" if normal.t100 and fo else "V1 normal mode did not finish")
 
+# ---------------------------------------------------------------- files (Stage 7)
+import datetime                                                        # noqa: E402
+import json                                                            # noqa: E402
+import tempfile                                                        # noqa: E402
+
+from getout.files import project as gp                                 # noqa: E402
+from getout.files.report_data import rank_bottlenecks                  # noqa: E402
+
+tmp = Path(tempfile.mkdtemp(prefix="getout-validation-"))
+
+
+def same_layout(a, b):
+    sa, sb = a.snapshot(), b.snapshot()
+    for key in ("mode", "doors", "stairs", "obstacles", "rooms", "aisles", "voms", "walk_speed", "premove_min",
+                "next_id", "stadium"):
+        if sa[key] != sb[key]:
+            return f"{key} differ"
+    if [(n, h, sh, bits.tobytes()) for n, h, sh, bits in sa["levels"]] != \
+            [(n, h, sh, bits.tobytes()) for n, h, sh, bits in sb["levels"]]:
+        return "levels differ"
+    for key in ("people", "seats"):
+        if not np.array_equal(sa[key], sb[key]):
+            return f"{key} differ"
+    za, zb = sa["zones"], sb["zones"]
+    if (za is None) != (zb is None) or (za is not None and not all(np.array_equal(x, y) for x, y in zip(za, zb))):
+        return "zones differ"
+    return None
+
+
+def round_trip(name, lay, events=(), flow=True):
+    path = tmp / f"{name}.getout"
+    gp.save(path, gp.Project(lay, "Scenario 1", list(events), None))
+    back = gp.load(path)
+    diff = same_layout(lay, back.layout)
+    ev_same = [gp._event_dict(e) for e in events] == [gp._event_dict(e) for e in back.events]
+    r1_ = run_simulation(lay, flow_only=flow, events=list(events) or None)
+    r2_ = run_simulation(back.layout, flow_only=flow, events=list(back.events) or None)
+    same = r1_.out_times == r2_.out_times and r1_.stuck == r2_.stuck
+    kb = path.stat().st_size / 1024
+    return diff is None and ev_same and same, f"{name} {kb:,.0f} KB: layout {'same' if diff is None else diff}" \
+        f", events {'same' if ev_same else 'differ'}, results {'identical' if same else 'differ'}"
+
+
+from getout.engine import stadium as _st                               # noqa: E402
+v1_lay = room()
+scen = [new_event(1, "fire", 0, 26, 45, r0=5, growth=2), new_event(2, "smoke", 0, None, None, fire_id=1),
+        new_event(3, "threat", 0, 10, 10, radius=5, buffer=5), new_event(4, "package", 0, 40, 10, radius=10),
+        new_event(5, "medical", 0, 30, 30), new_event(6, "alarm", 0, 20, 20, scope="level"),
+        new_event(7, "power", 0, levels=[0]), new_event(8, "structural", 0, rect=(5, 30, 15, 34)),
+        new_event(9, "weather", 0, shelter=[(0, pack_mask(np.eye(52, dtype=bool)))]),
+        new_event(10, "blocked", 0, target=("door", v1_lay.doors[0].id))]
+scen[0].start = 0.5
+checks = [round_trip("V1", room()), round_trip("V5", two_levels()), round_trip("Stadium preset", _st.preset()),
+          round_trip("V1 + 10-event scenario", v1_lay, scen, flow=False)]
+check("U13", all(c[0] for c in checks), "save then open: " + " | ".join(c[1] for c in checks))
+
+# U14: bad files are refused, and nothing changes
+good = tmp / "V1.getout"
+data = json.loads(good.read_text())
+bad = {"not a GETOUT! file": "hello, world",
+       "damaged file": good.read_text()[: len(good.read_text()) // 2],
+       "newer format version": json.dumps({**data, "version": 99}),
+       "0 ft door": json.dumps({**data, "layout": {**data["layout"], "doors": [
+           {**data["layout"]["doors"][0], "width": 0}]}})}
+msgs, ok = [], True
+current = room()
+before = current.snapshot()
+for name, text in bad.items():
+    f = tmp / f"bad {name}.getout"
+    f.write_text(text)
+    try:
+        gp.load(f)
+        ok = False
+        msgs.append(f"{name}: OPENED (should be refused)")
+    except gp.ProjectError as ex:
+        msgs.append(f"{name}: {ex}")
+after = current.snapshot()
+ok &= all(np.array_equal(before[k], after[k]) if isinstance(before[k], np.ndarray) else before[k] == after[k]
+          for k in ("people", "doors", "walk_speed"))
+check("U14", ok, "refused with a message: " + " | ".join(msgs))
+
+# U15: Excel export of V1, read back
+try:
+    import openpyxl
+    from getout.files.excel import export
+    res = all_runs["V1"]
+    ranked = rank_bottlenecks(res)
+    entry = {"n": 1, "name": "Run 1", "time": datetime.datetime.now(), "results": res, "layout": room(),
+             "target": None, "badge": None, "worst": ranked[0]["label"], "version": 0,
+             "summary": "500 people · 1 exit · 1 level", "scenario": False, "events": [], "baseline": None}
+    xl = tmp / "V1.xlsx"
+    export(xl, entry, [entry])
+    wb = openpyxl.load_workbook(xl)
+    summ = {row[0]: row[1] for row in wb["Summary"].iter_rows(min_row=2, values_only=True) if row and row[0]}
+    times = (summ.get("t50 · half out"), summ.get("t90 · 90% out"), summ.get("t100 · everyone out"))
+    bn = list(wb["Bottlenecks"].iter_rows(min_row=2, max_row=2, values_only=True))[0]
+    rem_rows = sum(1 for r in wb["Remaining"].iter_rows(min_row=2, values_only=True) if r[0] is not None)
+    expected_rows = len(res.times_s)
+    ok = times == (2.08, 3.75, 4.17) and bn[1] == "Exit A" and bn[4] == 500 and \
+        rem_rows == expected_rows and expected_rows == int(round(res.t100 * 60)) + 1
+    check("U15", ok, f"Excel export of V1 read back: sheets {wb.sheetnames}; Summary t50/t90/t100 {times}; "
+                     f"Bottlenecks #1 {bn[1]} with {bn[4]} through; Remaining {rem_rows} rows "
+                     f"(0 to {res.t100 * 60:.0f} s, one per second)   expected 2.08/3.75/4.17, Exit A 500, "
+                     f"{int(round(res.t100 * 60)) + 1} rows")
+except ImportError:
+    check("U15", False, "openpyxl isn't installed (pip install -r requirements.txt)")
+
 n_pass = sum(s == "PASS" for s, _, _ in results)
 n_fail = sum(s == "FAIL" for s, _, _ in results)
 n_nb = sum(s == "NOT BUILT YET" for s, _, _ in results)

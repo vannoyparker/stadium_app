@@ -17,7 +17,8 @@ from matplotlib.figure import Figure
 from . import fmt
 from .render import render_view
 from .replay import peak_image
-from .runner import label_spots, rank_bottlenecks
+from ..files.report_data import rank_bottlenecks
+from .runner import label_spots
 from .theme import PALETTES
 
 FONT = "DejaVu Sans"
@@ -39,7 +40,7 @@ def _mmss(m):
 
 
 def write_pdf(entry, path):
-    from .tabs.report_tab import assumptions      # shared with the Report tab
+    from ..files.report_data import assumptions
     res, lay = entry["results"], entry["layout"]
     fig = Figure(figsize=(8.5, 11), dpi=100)
     fig.set_facecolor("white")
@@ -148,7 +149,7 @@ def write_pdf(entry, path):
 
     # 6a. scenario results
     if scen:
-        from .tabs.report_tab import scenario_rows
+        from ..files.report_data import scenario_rows
         from ..engine.scenario import describe
         base = entry.get("baseline")
         T(0.06, 0.335, f"Scenario results: {entry['name']}", fontsize=11, weight="bold")

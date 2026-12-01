@@ -19,18 +19,11 @@ import time
 from datetime import datetime
 
 from ..engine.layout import Layout
+from ..files.report_data import rank_bottlenecks
 from ..engine.simulate import Simulation, target_badge
 
 HISTORY_MAX = 5
 POLL_MS = 33
-
-
-def rank_bottlenecks(res):
-    """Bottlenecks, worst first: the one that needs the longest time to let its people
-    through at full capacity (people through / Fc, so the one that controls the
-    evacuation), then the longest wait, then the most people through."""
-    return sorted(res.bottlenecks, key=lambda b: (-round(b.get("load_min", 0.0), 6), -b["longest_wait_min"],
-                                                  -b["through"], b["label"]))
 
 
 def label_spots(lay, level, ranked, top=5):
@@ -143,6 +136,19 @@ class RunController:
         self.snap = None
         self.state = "idle"
         self.emit("reset")
+
+    def clear_history(self):
+        """Opening a file (or New) clears the run history: those results belong to the
+        previous layout."""
+        if self.running:
+            self.reset()
+        self.history = []
+        self.current = None
+        self.sim = None
+        self.snap = None
+        self.state = "idle"
+        self.emit("history")
+        self.emit("cleared")
 
     def shutdown(self):
         self._stop.set()

@@ -449,3 +449,73 @@ The validation script also passes 24 of 24. Not committed.
 **Changed:** Made a new branch, `spec-stage-7`, from `main` (commits go on a branch) and committed `spec.md` and `prompts.md`. Not merged, not pushed.
 
 **Worked?** Yes. Validation before committing: 24 passed, 0 failed.
+
+## 2026-12-01 — Stage 7: saving, opening, and Excel export
+**Asked:** Build Stage 7 and test it.
+
+**Changed:**
+- New branch `stage-7` (made from `spec-stage-7`).
+- `getout/files/` (new, no tkinter):
+  - `project.py`: saves and opens `.getout` files. Readable JSON with a format version; grids are bit-packed, zlib-compressed, and base64-encoded; saving goes through a temporary file. Opening checks everything first: the format, newer versions, damage, and every value's range (levels, floors, doors, gates, stairs, obstacles, people and seats inside the floor, aisles, vomitories, color package, walking speed, pre-movement, scenario events, STADIUM box settings). It raises one plain message and never half-loads.
+  - `excel.py`: the Excel export with openpyxl.
+    - Sheets: Summary, Bottlenecks, Remaining (every 1 s), Flows (10 s), NFPA 101, Hotspots, Assumptions, Scenario (scenario runs only), Compare.
+    - Numbers are stored as numbers with the spec's rounding, units are in every header, headers are bold and frozen, and columns are sized to fit.
+    - A greyed-out report still exports, with a note on the Summary sheet.
+  - `report_data.py`: the bottleneck ranking, assumptions, and scenario rows moved here from the UI, so the Report tab, PDF, and Excel export share one copy.
+- App:
+  - A FILE menu in the title bar (New, Open…, Save, Save As…). The Help menu now shares the same drop-down code.
+  - The window title shows "GETOUT! – name" with a `*` while there are unsaved changes, including scenario edits.
+  - "Save changes?" (Save / Don't save / Cancel) on New, Open, and closing the app.
+  - New and Open are refused while a run is going.
+  - Opening restores the layout, the STADIUM box, and the scenario. It clears the run history, locks scenarios until a new baseline run, and starts Undo fresh.
+- Editor: tracks unsaved changes; `load_project` (no undo step).
+- RunController: `clear_history`.
+- Emergency panel: hands over and restores the scenario, and marks the work unsaved when the scenario changes.
+- Report tab: EXPORT TO EXCEL button.
+- `requirements.txt`: openpyxl==3.1.5 (also installed in the project `.venv`; your main Python is unchanged).
+- `README.md`: saving, opening, and Excel steps; `getout/files/` added to the project layout.
+- `validation/run_validation.py`: U13–U15.
+
+**Worked?** Yes.
+- **Validation:** 27 passed, 0 failed (run with `.venv/bin/python`, which has openpyxl).
+  - U13: save then open V1, V5, the Stadium preset (407 KB), and V1 with all 10 event types. Layout, events, and results are identical.
+  - U14: four bad files are each refused with a message.
+  - U15: the V1 workbook reads back as 2.08 / 3.75 / 4.17, Exit A with 500 through, and 251 rows (0–250 s).
+  - If U15 is run with a Python that doesn't have openpyxl, it fails with "openpyxl isn't installed".
+- **App test:** 25 checks passed, 0 app errors.
+  - FILE menu, window title and `*`, Save → Save As.
+  - New asks first; Cancel keeps the work; Don't save gives a blank grid and clears the history and Undo.
+  - Open restores the layout and the scenario ("Fire drill": fire and power), and RUN after opening gives the same 4.17 min.
+  - Baseline and scenario workbooks: units, formatting, numbers stored as numbers, and the Scenario and Compare sheets.
+  - Damaged and hand-edited files (walking speed 99) are refused, and the current work is untouched.
+  - The stadium preset saves (408 KB) and opens (1.3 s) with everything back.
+  - Closing with unsaved changes asks; Cancel keeps the app open.
+- **Earlier tests:**
+  - Stage 2, 3, 5, and 6 tests, the Stage 1 walkthrough, and the walking stress set (0 bad runs) all pass.
+  - The walkthrough needed one test fix: it called the Help menu's old internal function, which now takes the menu to open.
+- **Stage 4 test:** passes everything except its two sound checks. macOS's audio system (CoreAudio) is stuck on this Mac right now: `pygame.mixer.init()` hangs, then fails with error −66681, even in a 2-line script outside the app. That isn't from Stage 7; the app falls back to silent as designed. Restarting the Mac (or the audio service) should fix it.
+
+**Suggestions noted (not acted on):**
+- When the audio system hangs like this, the app's startup waits for it (about 10 s) before showing the window. Starting the sound in the background would avoid that wait; that's a change outside Stage 7, so ask if you want it.
+
+Not committed.
+
+---
+
+## Request: "did you finish 7?"
+
+**What I asked:** Whether Build Stage 7 (saving/opening files, Excel export) is finished.
+
+**What changed:** Nothing. I confirmed the status: Stage 7 is built and tested (validation 27/27, Stage 7 app test 25/25). It's uncommitted on branch `stage-7`.
+
+**Did it work:** Yes, it was a status check only; no code changed, so validation wasn't rerun.
+
+---
+
+## Request: "commit and merge"
+
+**What I asked:** Commit the Stage 7 work and merge it into main.
+
+**What changed:** Reran validation first (27 passed, 0 failed). Committed the Stage 7 work on branch `stage-7`, then fast-forward merged `stage-7` into `main`, which also brings in the Stage 7 spec commit. Not pushed.
+
+**Did it work:** Yes.
