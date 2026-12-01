@@ -382,3 +382,26 @@ Every event type was also run with walking (normal mode) in rooms and the stadiu
 - Left out: `.venv/` and `.DS_Store`. `AGENTS.md` and `spec_init.xlsx` were already in the first commit and are unchanged. Nothing was pushed.
 
 **Worked?** Yes. One commit on `getout-stages-1-6` with 53 files. Validation before committing: 24 passed, 0 failed.
+
+## 2026-12-01 — Validation run through the app
+**Asked:** Run a validation through the app.
+
+**Changed:** Nothing in the project. I drove the real app with a scratch script: START → Light → no tour → Build → PRESETS → VALIDATION CASE → Run tab → ▶ RUN at 20× → Report → print report PDF.
+
+**Worked?** Yes, 0 app errors.
+- **Preset:** loaded 500 people, a 52 × 52 ft floor (50 × 50 ft room), and Exit A at 6 ft; 0 errors, 0 warnings.
+- **Run:** finished in 12.8 s at 20×, and the Report opened by itself.
+- **Times:** t50 / t90 / t100 = **2.08 / 3.75 / 4.17 min**, matching the hand calculation exactly, even though the app runs with walking (the door never runs short of people).
+- **Bottleneck:** #1 is Exit A: 500 through, average 120 people/min (= 24 × 5 ft), busy 100%.
+- **NFPA:** needs 100 in, 72 in provided → FAIL (matches U8).
+- **PDF:** written and checked by eye.
+- **One crush-risk hotspot, covering most of the room:** the known queue-packing limitation from Stage 6.
+
+The validation script also passes 24 of 24. Not committed.
+
+## 2026-12-01 — Commit and merge
+**Asked:** Commit and merge.
+
+**Changed:** Committed the prompts.md log entries on `getout-stages-1-6`, then merged that branch into `main` (a fast-forward, since `main` had no other commits). Nothing was pushed.
+
+**Worked?** Yes. Validation before committing: 24 passed, 0 failed.
