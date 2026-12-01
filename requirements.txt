@@ -1,0 +1,12 @@
+# GETOUT! dependencies (see the Platform section of spec.md).
+# Tkinter comes with Python; it is not installed with pip.
+#
+# Stage 1 (the screen mockup) uses only Tkinter. These are pinned now so later
+# stages install the same versions.
+numpy==2.5.5
+pillow==13.0.0
+matplotlib==3.11.2
+pygame-ce==2.5.8    # sound effects (Stage 4); imported as "pygame"
+
+# tkextrafont (optional in spec.md) is not needed: the pixel font is drawn by
+# the app from getout/assets/fonts.

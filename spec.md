@@ -56,7 +56,7 @@ All pinned to exact versions in `requirements.txt`:
 | numpy | The simulation: grids, travel-time maps, people's positions and speeds |
 | Pillow | Loading sprites, and drawing the floor, crowds, and heat map into images shown on the Canvas |
 | matplotlib | The ● REC chart, the final chart, and the Compare chart (embedded with `FigureCanvasTkAgg`), and the PDF print report |
-| pygame (mixer only) | Playing the short sound effects on both macOS and Windows |
+| pygame-ce (mixer only) | Playing the short sound effects on both macOS and Windows. pygame-ce is the community edition of pygame; it's used because it has builds for current Python versions (3.11 through 3.15) |
 | tkextrafont (optional) | Loading the bundled pixel font without installing it on the computer |
 
 - If the pixel font can't be loaded, the app falls back to a system monospace font
