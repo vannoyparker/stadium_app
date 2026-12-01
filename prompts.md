@@ -405,3 +405,47 @@ The validation script also passes 24 of 24. Not committed.
 **Changed:** Committed the prompts.md log entries on `getout-stages-1-6`, then merged that branch into `main` (a fast-forward, since `main` had no other commits). Nothing was pushed.
 
 **Worked?** Yes. Validation before committing: 24 passed, 0 failed.
+
+## 2026-12-01 — Plan: saving/opening files and Excel export (Stage 7)
+**Asked:** Plan two add-ons, to be added to the spec and a Build Stage 7: saving and opening work as files, and exporting to an Excel file.
+
+**Decisions (from your answers):**
+- Excel files are written with openpyxl, which gets added to the allowed libraries.
+- A saved file holds the layout and the scenario's events, not run results.
+- The export covers the run shown in the Report, plus a Compare sheet.
+- I write out the plan first; spec.md changes only when you say.
+
+**Changed:** Nothing yet. The plan was given in chat; spec.md and the code are untouched.
+
+**Worked?** Plan delivered. Validation not rerun (no code changed).
+
+## 2026-12-01 — Spec: saving/opening files, Excel export, Stage 7
+**Asked:** Add the planned add-ons to the spec.
+
+**Changed (spec.md only):**
+- **Purpose:** one line saying work can be saved and opened, and results exported to Excel.
+- **Platform:**
+  - openpyxl added to the library table.
+  - `getout/files/` added to the project structure (no tkinter, so it can be tested without a window).
+  - New "Files the app writes" section: only `.pdf`, `.getout`, and `.xlsx`, and only where the planner picks. This replaces "This PDF is the only file the app ever writes".
+- **Inputs → Saving and opening** (new): the FILE menu (New, Open…, Save, Save As…); what's saved and what isn't; readable JSON with a format version and packed grids; the window title with the file name and `*`; the "Save changes?" prompt; the full check before opening; opening clears the run history, locks scenarios, and resets Undo.
+- **Input checks:** a project file that can't be opened is an error with a message, and nothing changes.
+- **Outputs:**
+  - Run history is now also cleared on Open and New.
+  - New item 9, Excel export: the button, the 9 sheets, numbers stored as numbers with units in the headers, formatting, and greyed-out reports.
+- **Look and Feel:** FILE menu in the title bar, the window title, Export to Excel in the Report tab, the Save-changes and can't-open pop-ups.
+- **Out of Scope:**
+  - Removed "Saving and loading layouts".
+  - Exports now allow the PDF and the Excel workbook.
+  - Added as out of scope: saving run results in files, autosave, a recent-files list, opening files by double-clicking, and importing from Excel or CSV.
+- **Validation:** U13 (save and open round trip gives identical results), U14 (bad files refused), U15 (Excel export of V1 read back).
+- **Build Plan:** overview item "Files"; new Stage 7 with its Built and You-check lists.
+
+**Worked?** Yes. A text search found nothing contradicting the new sections (no more "only file the app writes", "cleared on reload", or "no … Excel" exports). Validation still passes 24 of 24 (no code changed). U13–U15 will be added when Stage 7 is built. Not committed.
+
+## 2026-12-01 — Commit the Stage 7 spec
+**Asked:** Commit.
+
+**Changed:** Made a new branch, `spec-stage-7`, from `main` (commits go on a branch) and committed `spec.md` and `prompts.md`. Not merged, not pushed.
+
+**Worked?** Yes. Validation before committing: 24 passed, 0 failed.

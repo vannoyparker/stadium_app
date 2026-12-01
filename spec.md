@@ -29,6 +29,9 @@ fire and its smoke, blocked exits, structural damage, a security threat, a
 suspicious package, severe weather (shelter in place), a power outage, a medical
 emergency, or a delayed alarm.
 
+Planners can save their work as a file and open it again later, and export a run's
+results to an Excel workbook.
+
 Results are planning estimates from a simplified walking and door-flow model. They
 do not replace a code-compliant egress analysis (for example NFPA 101 / IBC).
 
@@ -58,6 +61,7 @@ All pinned to exact versions in `requirements.txt`:
 | matplotlib | The ● REC chart, the final chart, and the Compare chart (embedded with `FigureCanvasTkAgg`), and the PDF print report |
 | pygame-ce (mixer only) | Playing the short sound effects on both macOS and Windows. pygame-ce is the community edition of pygame; it's used because it has builds for current Python versions (3.11 through 3.15) |
 | tkextrafont (optional) | Loading the bundled pixel font without installing it on the computer |
+| openpyxl | Writing the Excel export (`.xlsx`): several sheets, bold headers, frozen header rows, column widths |
 
 - If the pixel font can't be loaded, the app falls back to a system monospace font
   and keeps working.
@@ -74,6 +78,7 @@ stadium_app/
   prompts.md
   getout/
     engine/                the calculations: pure Python + numpy, never imports tkinter
+    files/                 saving and opening .getout files, and the Excel export (no tkinter)
     ui/                    Tkinter screens, theme, dialogs, map drawing
     assets/
       sprites/             pixel-art PNGs
@@ -84,7 +89,8 @@ stadium_app/
     run_validation.py
 ```
 - The engine never imports tkinter or anything in `ui/`, so the validation script
-  can run it without opening a window.
+  can run it without opening a window. The same goes for `files/`, so saving,
+  opening, and exporting can be tested without a window too.
 - The UI only calls the engine; no calculations live in the UI code.
 
 ### Drawing and speed
@@ -128,7 +134,13 @@ stadium_app/
 - **Print report** builds the one-page report as a PDF, using matplotlib.
 - A Save dialog asks where to save it. The app then opens it in the computer's
   default PDF viewer, where it can be printed.
-- This PDF is the only file the app ever writes.
+
+### Files the app writes
+- Only three kinds, and only where the planner picks in a Save dialog:
+  - the print report (`.pdf`)
+  - project files (`.getout`, see Inputs → Saving and opening)
+  - the Excel export (`.xlsx`, see Outputs → Excel export)
+- Nothing is written anywhere else: no settings files, caches, or autosaves.
 
 ### Install and run
 These steps also go in `README.md`.
@@ -279,6 +291,39 @@ After generating, every part can be edited with the normal tools.
   defaults
 - **Stadium:** Stadium mode with the generator defaults above
 
+### Saving and opening
+Work is saved as a project file (`.getout`), one file per project, from the **FILE**
+menu in the title bar: **New**, **Open…**, **Save**, and **Save As…** (no keyboard
+shortcuts).
+
+- **Saved in the file:**
+  - Everything on the Build tab: mode, levels (name, floor-to-floor height, floor
+    size, walls), doors and gates, stairs, obstacles, room labels, and people
+  - Stadium parts: aisle stairs, vomitories, seats, the map's color zones, the
+    STADIUM box settings, and the color package
+  - Walking speed and pre-movement time
+  - The scenario being set up: its name and all its events, including painted
+    shelter areas
+- **Not saved:** run results and the run history, undo history, light/dark mode,
+  sound on/off, and zoom. Runs always give the same results for the same layout, so
+  opening a file and pressing **Run** gives the same numbers as before.
+- **Format:** readable JSON text with a format version number. Large grids (walls,
+  zones, people, seats) are packed compactly, so a 100,000-person stadium stays a
+  small file.
+- **The window title** shows the file name (or "Untitled"), with a `*` while there
+  are unsaved changes.
+- **Unsaved changes:** New, Open, and closing the app first ask "Save changes?" with
+  **Save**, **Don't save**, and **Cancel**.
+- **New** starts from a blank grid, as at startup.
+- **Opening a file:**
+  - The whole file is checked before anything changes. If it can't be used, a
+    pop-up says why and the current work stays exactly as it was; a file is never
+    half-loaded.
+  - After a good file opens, the normal input checks run and show any errors or
+    warnings as usual.
+  - Opening (or New) clears the run history, since those results belong to the
+    previous layout; scenarios lock until a new baseline run; Undo starts fresh.
+
 ### Emergency scenarios
 Available after a baseline run on the current layout. Up to 10 events per scenario.
 Start times are entered in minutes and seconds after the alarm: 0–60 min [0].
@@ -319,6 +364,9 @@ Errors:
   overlap a door or other stairs
 - Stairs on Level 1 with no level below
 - A scenario event placed outside the floor, or a scenario started without a finished baseline run
+- A project file that can't be opened: not a GETOUT! file, damaged, saved by a newer
+  format version, or holding a value outside its range (the message names the
+  problem; nothing is changed)
 
 Prevented by the app:
 - People can't be placed in walls, obstacles, or outside the floor
@@ -556,8 +604,36 @@ The recording stops (**■ STOPPED**) and the report opens.
 
 **8. Run history**
 - Each finished run's times, badge, and #1 bottleneck are added to the run
-  history: the last 5 runs, kept in memory only and cleared on reload. Its own
-  tab is laid out in Look and Feel. Scenario runs are labeled with the scenario name.
+  history: the last 5 runs, kept in memory only. It's cleared when the app closes,
+  and when a project file is opened or New is chosen. Its own tab is laid out in
+  Look and Feel. Scenario runs are labeled with the scenario name.
+
+**9. Excel export**
+- An **Export to Excel** button beside **Print report** saves the run being shown in
+  the Report tab as an Excel workbook (`.xlsx`), after a Save dialog.
+- Sheets:
+  - **Summary:** run name and type (baseline or scenario), date, mode, people, dot
+    group size, t50 / t90 / t100 (min:s and decimal minutes), target time and badge,
+    people trapped, why the run stopped (if it stopped early), walking times, travel
+    distances, the time each level emptied, and the planning-estimate disclaimer
+  - **Bottlenecks:** the ranked list with every column from the report, plus type,
+    level, capacity, and peak queue
+  - **Remaining:** every 1 s: time, people remaining (count and %), overall and per level
+  - **Flows:** people/min at each door, stair, aisle, and vomitory, averaged over 10 s
+  - **NFPA 101:** route, people, required width, provided width, and pass or fail,
+    labeled "Informational, not a code review"
+  - **Hotspots:** each crush-risk hotspot's level, location, how long it lasted,
+    start time, and peak density
+  - **Assumptions:** the same list as the report
+  - **Scenario** (scenario runs only): the event list, the messages during the run,
+    and the baseline vs scenario table
+  - **Compare:** every run in the run history, with the same rows as the Compare tab
+- Numbers are stored as numbers (not text), so they can be sorted and charted.
+  They follow the rounding rules in Look and Feel → Text, and every column header
+  names its unit.
+- Headers are bold, the header row is frozen, and columns are sized to fit.
+- A greyed-out report ("Layout changed — run again") can still be exported; the
+  Summary sheet says the layout has changed since that run.
 
 ## Look and Feel
 The app is called **GETOUT!** (no logo for now). It looks like a 90s computer
@@ -584,9 +660,12 @@ each filling the window: **Build → Run → Report → Compare**.
 
 - **Title bar (always visible):**
   - The app name
+  - The **FILE** menu (New, Open…, Save, Save As…), a 90s drop-down like Help
   - The **sound on/off** button
   - The light/dark switch
   - The Help menu
+- **Window title:** "GETOUT! – file name" (or "Untitled"), with a `*` while there are
+  unsaved changes
 - **Build tab:**
   - Left: the toolbox (drawing tools, obstacle palette, doors, stairs, people)
   - Center: the map, with the level picker
@@ -599,7 +678,8 @@ each filling the window: **Build → Run → Report → Compare**.
   - Run / Pause / Reset and the speed control along the top
   - **Emergency panel** (unlocks after a baseline run): event palette, scenario name,
     a timeline with event icons, and a **Run scenario** button
-- **Report tab:** the final report from Outputs
+- **Report tab:** the final report from Outputs, with **Print report** and
+  **Export to Excel** at the top
 - **Compare tab:** three sub-tabs for the last 5 runs:
   - **Cards:** side-by-side summaries
   - **Table:** all values in rows
@@ -681,6 +761,9 @@ each filling the window: **Build → Run → Report → Compare**.
   message, and an **OK** button
 - Errors that block Run also list each problem and highlight it on the map after OK
 - Once the layout is edited, results grey out with "Layout changed — run again"
+- Unsaved changes: a 90s pop-up, "Save changes to (file name)?", with **Save**,
+  **Don't save**, and **Cancel**
+- A project file that can't be opened: an error pop-up naming the problem
 
 ### Recording chart
 - During a run:
@@ -795,6 +878,9 @@ Unless a case says otherwise:
 | U10 | Input checks reject: a blank people count, −5, 2.5, "1,000", a 0 ft door, a 0 flow rate, an exit on Level 2 | Each is rejected with a message; nothing is silently changed |
 | U11 | Conservation, in every case above | People inside + people out = N at every step |
 | U12 | V1 run in **normal mode** (with walking) | t100 is at least the flow-only t100 and no more than 0.5 min longer. This confirms walking adds time, but not too much. |
+| U13 | Save, then open: V1, V5, the Stadium preset, and V1 with a 10-event scenario | The opened layout and events are identical to the saved ones, and running them gives identical results |
+| U14 | Opening bad project files: not a GETOUT! file, a damaged file, a newer format version, a value outside its range (e.g. a 0 ft door) | Each is refused with a message; the current layout is unchanged |
+| U15 | Excel export of V1, read back | Summary shows 2.08 / 3.75 / 4.17; Bottlenecks shows Exit A with 500 people through; Remaining has one row per second of the run |
 
 ### How validation is run
 - `validation/test_cases.md` holds the tables above, with the hand calculations.
@@ -812,14 +898,18 @@ Unless a case says otherwise:
 If something isn't described in this spec, don't build it. Ask first. In particular:
 
 ### Data and accounts
-- Saving and loading layouts; each session starts from a blank grid or a preset
+- Saving run results, the run history, or the heat map in project files (run again
+  instead; results are repeatable)
+- Autosave, a recent-files list, or opening a file by double-clicking it
 - User accounts, logins, cloud storage, sharing links, or multi-user editing
 - Any server or backend; the app runs entirely on the user's computer
 - Remembering settings between visits; light/dark mode is asked every time
 
 ### Importing and exporting
 - Importing floor plans from CAD, PDF, images, BIM/IFC, or maps
-- Exports other than the print report PDF: no CSV, Excel, PNG, JSON, or video
+- Exports other than the print report PDF and the Excel workbook: no CSV, PNG, JSON
+  (beyond the project file), or video
+- Importing anything from Excel or CSV back into the app
 - Printing anything other than the one-page report
 
 ### Platform
@@ -900,7 +990,9 @@ a cream light mode, and a night-time dark mode.
    (fire, smoke, blocked exits, a threat, weather, a power outage, …) and re-runs
    the same crowd. The results are compared side by side.
 5. **Compare:** the last 5 runs, shown as cards, a table, and overlaid curves.
-6. **Validation:** a Python script checks the calculations against hand calculations
+6. **Files:** the planner saves work as a project file and opens it later, and
+   exports a run's results to an Excel workbook.
+7. **Validation:** a Python script checks the calculations against hand calculations
    (V1: 500 people through a 6 ft door = 2.08 / 3.75 / 4.17 min), and is rerun
    after every change.
 
@@ -1035,3 +1127,27 @@ starts.
   check that the event markers line up.
 - The scenario-vs-baseline table shows the change in times, the people trapped, and
   smoke exposure.
+
+#### Stage 7: Saving, opening, and Excel export
+**Built:**
+- `getout/files/`, with no tkinter, so the validation script can test it:
+  - `project.py`: saving and opening `.getout` project files (format version, the
+    full check before anything changes, packed grids)
+  - `excel.py`: the Excel export with every sheet from Outputs → Excel export
+- The **FILE** menu (New, Open…, Save, Save As…), the window title with the file
+  name and `*`, and the "Save changes?" pop-ups on New, Open, and closing
+- The **Export to Excel** button in the Report tab
+- openpyxl added to `requirements.txt` and the Platform library list; `README.md`
+  updated
+- Validation checks U13–U15
+
+**You check:**
+- Build or load a layout with a scenario, save it, quit, start the app again, and
+  open the file: everything is back, and Run gives the same numbers as before.
+- Opening a damaged or hand-edited file shows a clear message and leaves the current
+  work untouched.
+- Closing with unsaved changes asks first.
+- Export the Validation case run: it opens in Excel with 2.08 / 3.75 / 4.17 on the
+  Summary sheet, and every column header has its unit.
+- Export a scenario run: the Scenario and Compare sheets show it next to the baseline.
+- `python validation/run_validation.py` passes every case, including U13–U15.
